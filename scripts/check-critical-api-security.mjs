@@ -28,6 +28,8 @@ const checks = [
   },
   { path: "app/api/communications/[id]/link-client/route.ts", all: ["COMMUNICATIONS_WRITE", "authorize("] },
   { path: "app/api/communications/[id]/messages/[messageId]/retry/route.ts", all: ["COMMUNICATIONS_WRITE", "authorize("] },
+  { path: "app/api/integrations/olx/poll/route.ts", all: ["COMMUNICATIONS_WRITE", "authorize("] },
+  { path: "app/api/integrations/olx/sync/route.ts", all: ["COMMUNICATIONS_WRITE", "authorize("] },
   { path: "app/api/communications/attachments/[attachmentId]/route.ts", all: ["COMMUNICATIONS_READ", "authorize("] },
   { path: "app/api/users/active/route.ts", all: ["OVERVIEW_READ", "authorize("] },
   { path: "app/api/supplier-quotes/route.ts", all: ["PROCUREMENT_READ", "authorize("] },

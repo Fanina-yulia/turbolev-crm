@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { syncOlxInbox } from "@/src/services/olx-communications.service";
+import { authorize } from "@/src/security/authorize";
+import { PERMISSIONS } from "@/src/security/permissions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +14,8 @@ function sameOrigin(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const access = await authorize(PERMISSIONS.COMMUNICATIONS_WRITE, { request, strict: true, minimumScope: "TEAM" });
+  if (!access.allowed) return access.response!;
   if (!sameOrigin(request)) return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
   try {
     const result = await syncOlxInbox();
