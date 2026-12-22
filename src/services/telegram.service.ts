@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { getPrisma } from "@/src/lib/prisma";
 import { getSqlPool } from "@/src/lib/sql";
+import { secretsEqual } from "@/src/security/cron-auth";
 import { getIntegrationCredential } from "@/src/services/integration-credentials.service";
 import { getVehicleImageAsset, resolveVehicleImage } from "@/src/services/vehicle-images/vehicle-image.service";
 import { getVehicleLibraryAsset } from "@/src/services/vehicle-images/openai-library.service";
@@ -202,8 +203,9 @@ export async function configureTelegramWebhook(origin: string) {
 
 export async function verifyTelegramWebhookSecret(value: string | null) {
   const cfg = await config();
-  if (!cfg.webhookSecret) return true;
-  return value === cfg.webhookSecret;
+  // SEC-08: fail-closed — без налаштованого секрету вебхук не приймає жодного запиту.
+  if (!cfg.webhookSecret || !value) return false;
+  return secretsEqual(value, cfg.webhookSecret);
 }
 
 export async function sendTelegramTextMessage(input: {

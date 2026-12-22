@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isServiceSecretAuthorized } from "@/src/security/cron-auth";
 import {
   enqueueMissingVehicleImages,
   processQueuedVehicleImages,
@@ -8,19 +9,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const BACKFILL_TOKEN = process.env.VEHICLE_IMAGE_BACKFILL_TOKEN?.trim() || "";
-const CRON_SECRET = process.env.CRON_SECRET?.trim() || "";
-
 function authorized(request: NextRequest) {
-  const authorization = request.headers.get("authorization") || "";
-  const supplied = request.headers.get("x-backfill-token") || request.nextUrl.searchParams.get("token") || "";
-  const bearer = authorization.replace(/^Bearer\s+/i, "").trim();
-  const isVercelCron = request.method === "GET"
-    && (request.headers.get("user-agent") || "").toLowerCase().startsWith("vercel-cron/");
-  return Boolean(
-    (BACKFILL_TOKEN && (supplied === BACKFILL_TOKEN || bearer === BACKFILL_TOKEN))
-    || (CRON_SECRET && bearer === CRON_SECRET)
-    || (!BACKFILL_TOKEN && !CRON_SECRET && isVercelCron),
+  return isServiceSecretAuthorized(
+    request.headers,
+    [process.env.VEHICLE_IMAGE_BACKFILL_TOKEN, process.env.CRON_SECRET],
+    "x-backfill-token",
   );
 }
 

@@ -1,22 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isServiceSecretAuthorized } from "@/src/security/cron-auth";
 import { markExpiredBookedAppointmentsAsNoShow } from "@/src/services/planner-no-show.service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const CRON_SECRET = process.env.CRON_SECRET?.trim() || "";
-
 function authorized(request: NextRequest) {
-  const authorization = request.headers.get("authorization") || "";
-  const bearer = authorization.replace(/^Bearer\s+/i, "").trim();
-  const isVercelCron = request.method === "GET"
-    && (request.headers.get("user-agent") || "").toLowerCase().startsWith("vercel-cron/");
-
-  return Boolean(
-    (CRON_SECRET && bearer === CRON_SECRET)
-    || (!CRON_SECRET && isVercelCron),
-  );
+  return isServiceSecretAuthorized(request.headers, [process.env.CRON_SECRET]);
 }
 
 function hidden() {
