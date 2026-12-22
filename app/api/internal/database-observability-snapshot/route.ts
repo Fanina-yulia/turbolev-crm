@@ -1,19 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { captureDatabaseQueryStatSnapshot } from "@/src/services/database-observability.service";
+import { isServiceSecretAuthorized } from "@/src/security/cron-auth";
 import { reconcileCompensation } from "@/src/services/compensation-engine.service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const CRON_SECRET = process.env.CRON_SECRET?.trim() || "";
-
 function authorized(request: NextRequest) {
-  const authorization = request.headers.get("authorization") || "";
-  const bearer = authorization.replace(/^Bearer\s+/i, "").trim();
-  const isVercelCron = request.method === "GET"
-    && (request.headers.get("user-agent") || "").toLowerCase().startsWith("vercel-cron/");
-  return Boolean((CRON_SECRET && bearer === CRON_SECRET) || (!CRON_SECRET && isVercelCron));
+  return isServiceSecretAuthorized(request.headers, [process.env.CRON_SECRET]);
 }
 
 export async function GET(request: NextRequest) {
