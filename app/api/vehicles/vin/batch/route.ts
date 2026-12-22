@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { validateVin } from "@/src/domain/vin";
 import { decodeVinIntelligence } from "@/src/services/vin-intelligence.service";
 import { authorize } from "@/src/security/authorize";
+import { enforceLookupRateLimit } from "@/src/security/lookup-rate-limit";
 import { PERMISSIONS } from "@/src/security/permissions";
 
 export const runtime = "nodejs";
@@ -14,6 +15,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export async function POST(request: Request) {
   const access = await authorize(PERMISSIONS.OVERVIEW_READ, { request, strict: true, minimumScope: "SELF" });
   if (!access.allowed) return access.response!;
+  const limited = await enforceLookupRateLimit(request, access.context.user?.id, { bucketKey: "vehicle-vin-batch", limit: 6, windowSeconds: 600 });
+  if (limited) return limited;
   let parsed: unknown;
   try {
     parsed = await request.json();
