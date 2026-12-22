@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { lookupVehicleByPlate, normalizeRegistrationPlate } from "@/src/services/vehicle-lookup.service";
 import { resolveVehicleColorByPlate } from "@/src/services/vehicle-registry-color.service";
 import { authorize } from "@/src/security/authorize";
+import { enforceLookupRateLimit } from "@/src/security/lookup-rate-limit";
 import { PERMISSIONS } from "@/src/security/permissions";
 
 export const runtime = "nodejs";
@@ -28,6 +29,8 @@ function canonicalMake(rawMake: string, rawModel: string) {
 export async function GET(request: Request) {
   const access = await authorize(PERMISSIONS.OVERVIEW_READ, { request, strict: true, minimumScope: "SELF" });
   if (!access.allowed) return access.response!;
+  const limited = await enforceLookupRateLimit(request, access.context.user?.id, { bucketKey: "vehicle-plate-lookup", limit: 120, windowSeconds: 600 });
+  if (limited) return limited;
   const { searchParams } = new URL(request.url);
   const plate = normalizeRegistrationPlate(searchParams.get("plate") ?? "");
 
