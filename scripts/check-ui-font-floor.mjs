@@ -9,7 +9,25 @@ const MIN_FONT_PX = 11;
 // and GitHub Actions. `--changed` remains an explicit local fast path only.
 const changedOnly = process.argv.includes("--changed");
 
+// `font-size:0` hides text completely (the icon-only-button trick), which the px/rem/em
+// patterns below do not catch. Allowed only where the exception is documented:
+//  - ukrainian-license-plate.css: plate artwork replaces the text with graphics (plate contract).
+//  - vehicle-presentation.css: brand-logo host slot; the child element carries its own size.
+//  - the last three entries are real violations that the open fix PR #699 removes
+//    (binotel-recordings, sidebar-rail-width-fix, parts-selection-reference-layout-v8).
+//    They are tolerated here only so this check does not depend on #699 being merged first;
+//    delete them from this list once #699 is in main.
+const ZERO_FONT_ALLOWED_FILES = new Set([
+  "app/ukrainian-license-plate.css",
+  "app/vehicle-presentation.css",
+  "app/binotel-recordings.module.css",
+  "app/auth/sidebar-rail-width-fix.css",
+  "app/parts-selection-reference-layout-v8.css",
+]);
+
 const patterns = [
+  { regex: /font-size\s*:\s*(0)(?![\d.%a-z])/gi, violates: (value) => value === 0, allowFiles: ZERO_FONT_ALLOWED_FILES },
+  { regex: /fontSize\s*:\s*(0)\s*(?=[,}])/g, violates: (value) => value === 0, allowFiles: ZERO_FONT_ALLOWED_FILES },
   { regex: /font-size\s*:\s*(\d+(?:\.\d+)?)px/gi, violates: (value) => value < MIN_FONT_PX },
   { regex: /fontSize\s*:\s*["'`](\d+(?:\.\d+)?)px["'`]/g, violates: (value) => value < MIN_FONT_PX },
   { regex: /fontSize\s*:\s*(\d+(?:\.\d+)?)(?=\s*[,}])/g, violates: (value) => value < MIN_FONT_PX },
@@ -100,7 +118,8 @@ for (const file of files) {
     if (error?.code === "ENOENT") continue;
     throw error;
   }
-  for (const { regex: pattern, violates } of patterns) {
+  for (const { regex: pattern, violates, allowFiles } of patterns) {
+    if (allowFiles?.has(relative(process.cwd(), file).split("\\").join("/"))) continue;
     pattern.lastIndex = 0;
     let match;
     while ((match = pattern.exec(source))) {
