@@ -1,5 +1,9 @@
 import { after } from "next/server";
 import { NextRequest, NextResponse } from "next/server";
+import { getPrisma } from "@/src/lib/prisma";
+import { authorize } from "@/src/security/authorize";
+import { PERMISSIONS } from "@/src/security/permissions";
+import { CLIENT_PORTAL_SESSION_COOKIE, resolveClientPortalSession } from "@/src/services/client-portal-session.service";
 import { markVehicleImageFailure, resolveVehicleImage } from "@/src/services/vehicle-images/vehicle-image.service";
 import { enqueueVehicleImageGeneration, getVehicleLibraryAsset } from "@/src/services/vehicle-images/openai-library.service";
 
@@ -27,8 +31,21 @@ function missingImageResponse() {
   });
 }
 
+function forbiddenResponse(status: 401 | 403 | 404) {
+  return NextResponse.json({ ok: false, error: status === 401 ? "UNAUTHENTICATED" : "FORBIDDEN" }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  // SEC-03: двоїста авторизація. Персонал з правом CLIENTS_READ АБО клієнт особистого кабінету,
+  // що володіє саме цим авто. Перший await — перевірка доступу, актор лише з сесії.
+  const access = await authorize(PERMISSIONS.CLIENTS_READ, { request, strict: true, minimumScope: "TEAM" });
   const { id } = await context.params;
+  if (!access.allowed) {
+    const portal = await resolveClientPortalSession(request.cookies.get(CLIENT_PORTAL_SESSION_COOKIE)?.value || null).catch(() => null);
+    if (!portal) return access.context.authenticated ? forbiddenResponse(403) : forbiddenResponse(401);
+    const owned = await getPrisma().vehicle.findFirst({ where: { id, clientId: portal.clientId }, select: { id: true } });
+    if (!owned) return forbiddenResponse(404);
+  }
   const themePaint = request.nextUrl.searchParams.get("theme");
 
   try {
@@ -55,7 +72,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
         headers: {
           "Content-Type": libraryAsset.mimeType,
           "Content-Length": String(libraryAsset.sizeBytes),
-          "Cache-Control": "public, max-age=604800, s-maxage=604800, stale-while-revalidate=2592000",
+          "Cache-Control": "private, max-age=604800",
           "X-Vehicle-Image-Provider": "OPENAI",
           "X-Vehicle-Image-Library": "1",
         },
@@ -73,7 +90,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+        "Cache-Control": "private, max-age=86400",
         "X-Vehicle-Image-Provider": image.provider,
       },
     });
