@@ -38,6 +38,35 @@ const responsiveContracts = [
   }
 ];
 
+// CRM-UI-003: the other sections of the 16-section viewport audit (overview, tasks, clients,
+// planner, warranties, work-journal, parts, procurement, finance, payments, analytics, settings).
+// Communications, vehicles, diagnostics and work-orders are covered by the contracts above.
+// Minimum contract: the module stylesheet must exist and declare a tablet/mobile breakpoint
+// (@media max-width <= 900px). It cannot prove "no overflow" by itself; runtime proof is
+// `npm run ui:viewport:audit`.
+const MOBILE_BREAKPOINT_MAX_PX = 900;
+const sectionContracts = [
+  { section: "overview", file: "app/owner-dashboard.module.css" },
+  { section: "tasks", file: "app/my-tasks.module.css" },
+  { section: "clients", file: "app/clients-vehicles.module.css" },
+  { section: "planner", file: "app/planner.module.css" },
+  { section: "warranties", file: "app/warranty-center.module.css" },
+  { section: "work-journal", file: "app/work-journal.module.css" },
+  { section: "parts", file: "app/parts-catalog.module.css" },
+  { section: "procurement", file: "app/parts-procurement-workspace.module.css" },
+  { section: "finance", file: "app/financial-center.module.css" },
+  { section: "payments", file: "app/payments-queue.module.css" },
+  { section: "analytics", file: "app/analytics-dashboard.module.css" },
+  { section: "settings", file: "app/settings-operations-page.module.css" }
+];
+
+function hasMobileBreakpoint(css) {
+  for (const match of css.matchAll(/@media\s*\(\s*max-width\s*:\s*(\d+)px\s*\)/g)) {
+    if (Number(match[1]) <= MOBILE_BREAKPOINT_MAX_PX) return true;
+  }
+  return false;
+}
+
 const contractViewportMarkers = ["1920", "1440", "1366", "1280", "1024", "768", "390", "360"];
 
 for (const marker of ["./crm-responsive-standard.css"]) {
@@ -77,6 +106,16 @@ for (const contract of responsiveContracts) {
   }
 }
 
+for (const contract of sectionContracts) {
+  if (!fs.existsSync(path.join(ROOT, contract.file))) {
+    failures.push(`${contract.section}: stylesheet ${contract.file} is missing`);
+    continue;
+  }
+  if (!hasMobileBreakpoint(read(contract.file))) {
+    failures.push(`${contract.section}: ${contract.file} has no @media (max-width <= ${MOBILE_BREAKPOINT_MAX_PX}px) mobile breakpoint`);
+  }
+}
+
 if (!fs.existsSync(path.join(ROOT, "docs/TZ_CRM_RESPONSIVE_AUDIT_20260905.md"))) {
   failures.push("Detailed responsive audit specification is missing");
 }
@@ -92,4 +131,4 @@ if (failures.length) {
   process.exit(1);
 }
 
-console.log(`[responsive-contract] OK — CRM-UI-003 is loaded, documented and registered; ${responsiveContracts.length} page contracts checked.`);
+console.log(`[responsive-contract] OK — CRM-UI-003 is loaded, documented and registered; ${responsiveContracts.length} detailed page contracts and ${sectionContracts.length} section breakpoint contracts checked.`);
